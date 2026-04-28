@@ -1,0 +1,34 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    match /users/{uid} {
+      allow read, write: if isOwner(uid);
+
+      // Entries: full CRUD for owner
+      match /entries/{entryId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      // Tags: full CRUD for owner
+      match /tags/{tagId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      // Private settings (non-secret prefs): owner read/write
+      match /private/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      // Secrets (Gemini API key): write-only from client; reads only from
+      // Admin SDK (Cloud Functions bypass rules).
+      match /secrets/{docId} {
+        allow read: if false;
+        allow write: if isOwner(uid);
+      }
+    }
+  }
+}

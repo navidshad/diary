@@ -1,1 +1,23 @@
 firebase-secrets.json
+
+# Nuxt
+.nuxt
+.output
+.data
+.cache
+.env
+.env.*
+!.env.example
+dist
+
+# Node
+node_modules
+*.log
+.DS_Store
+
+# Firebase
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+functions/lib

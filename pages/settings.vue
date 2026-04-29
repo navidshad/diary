@@ -42,6 +42,7 @@ async function savePrefs() {
       languageHint: settings.value.languageHint,
       theme: settings.value.theme,
     })
+    applyTheme(settings.value.theme)
     message.value = 'Preferences saved.'
   } catch (e: any) {
     error.value = e?.message ?? 'Save failed.'

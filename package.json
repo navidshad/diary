@@ -11,7 +11,7 @@
     "lint": "eslint .",
     "typecheck": "nuxt typecheck",
     "emulators": "firebase emulators:start",
-    "deploy": "firebase deploy",
+    "deploy": "yarn generate && firebase deploy",
     "functions:build": "npm --prefix functions run build",
     "functions:serve": "npm --prefix functions run serve"
   },

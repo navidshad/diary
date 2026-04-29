@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import type { UserSettings } from '~/composables/useSettings'
+import type { Tag } from '~/composables/useEntries'
 
 const { loadSettings, saveSettings, saveGeminiKey } = useSettings()
+const { listTags, createTag, updateTag, removeTag } = useEntries()
+const route = useRoute()
+
+const tab = ref<'prefs' | 'tags'>(route.query.tab === 'tags' ? 'tags' : 'prefs')
 
 const settings = ref<UserSettings>({
   geminiKeySet: false,
@@ -10,6 +15,10 @@ const settings = ref<UserSettings>({
   theme: 'system',
 })
 const apiKey = ref('')
+const tags = ref<Tag[]>([])
+const editingTagId = ref<string | null>(null)
+const editingTagName = ref('')
+const newTagName = ref('')
 const saving = ref(false)
 const message = ref<string | null>(null)
 const error = ref<string | null>(null)
@@ -17,6 +26,7 @@ const error = ref<string | null>(null)
 onMounted(async () => {
   try {
     settings.value = await loadSettings()
+    tags.value = await listTags()
   } catch (e: any) {
     error.value = e?.message ?? 'Failed to load settings.'
   }
@@ -56,16 +66,85 @@ async function saveKey() {
     saving.value = false
   }
 }
+
+async function saveTagName(id: string) {
+  if (!editingTagName.value.trim()) return
+  saving.value = true
+  message.value = null
+  error.value = null
+  try {
+    await updateTag(id, editingTagName.value.trim())
+    const idx = tags.value.findIndex((t) => t.id === id)
+    if (idx >= 0) tags.value[idx].name = editingTagName.value.trim()
+    editingTagId.value = null
+    editingTagName.value = ''
+    message.value = 'Tag updated.'
+  } catch (e: any) {
+    error.value = e?.message ?? 'Failed to update tag.'
+  } finally {
+    saving.value = false
+  }
+}
+
+async function addTag() {
+  const name = newTagName.value.trim()
+  if (!name) return
+  if (tags.value.some((t) => t.name.toLowerCase() === name.toLowerCase())) {
+    newTagName.value = ''
+    return
+  }
+  saving.value = true
+  error.value = null
+  message.value = null
+  try {
+    const id = await createTag(name)
+    tags.value.push({ id, name })
+    newTagName.value = ''
+    message.value = 'Tag created.'
+  } catch (e: any) {
+    error.value = e?.message ?? 'Failed to create tag.'
+  } finally {
+    saving.value = false
+  }
+}
+
+async function deleteTag(id: string) {
+  if (!confirm('Delete this tag? It will be removed from all entries.')) return
+  saving.value = true
+  error.value = null
+  message.value = null
+  try {
+    await removeTag(id)
+    tags.value = tags.value.filter((t) => t.id !== id)
+    message.value = 'Tag deleted.'
+  } catch (e: any) {
+    error.value = e?.message ?? 'Failed to delete tag.'
+  } finally {
+    saving.value = false
+  }
+}
 </script>
 
 <template>
   <div class="max-w-xl mx-auto space-y-8">
     <div>
       <h1 class="text-2xl font-semibold tracking-tight">Settings</h1>
-      <p class="text-sm text-muted-foreground">Manage your Gemini key and preferences.</p>
+      <p class="text-sm text-muted-foreground">Manage your account and preferences.</p>
+      <div class="mt-4 flex gap-2 border-b">
+        <button
+          class="pb-2 px-1 text-sm font-medium border-b-2 transition-colors"
+          :class="tab === 'prefs' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'"
+          @click="tab = 'prefs'"
+        >Preferences</button>
+        <button
+          class="pb-2 px-1 text-sm font-medium border-b-2 transition-colors"
+          :class="tab === 'tags' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'"
+          @click="tab = 'tags'"
+        >Tags</button>
+      </div>
     </div>
 
-    <section class="rounded-xl border bg-card p-6 space-y-4">
+    <section v-if="tab === 'prefs'" class="rounded-xl border bg-card p-6 space-y-4">
       <div class="flex items-center justify-between">
         <h2 class="font-medium">Gemini API key</h2>
         <span
@@ -128,6 +207,72 @@ async function saveKey() {
           class="h-10 rounded-md bg-primary px-4 text-sm text-primary-foreground hover:opacity-90 disabled:opacity-50"
           @click="savePrefs"
         >Save</button>
+      </div>
+    </section>
+
+    <section v-if="tab === 'tags'" class="space-y-6">
+      <div class="rounded-xl border bg-card p-6 space-y-4">
+        <div>
+          <h3 class="font-medium">Create new tag</h3>
+          <p class="text-xs text-muted-foreground">Add a tag to organize your entries.</p>
+        </div>
+        <div class="flex gap-2">
+          <input
+            v-model="newTagName"
+            dir="auto"
+            placeholder="Tag name…"
+            class="h-10 flex-1 rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+            @keydown.enter.prevent="addTag"
+          />
+          <button
+            :disabled="saving || !newTagName.trim()"
+            class="h-10 rounded-md bg-primary px-4 text-sm text-primary-foreground hover:opacity-90 disabled:opacity-50"
+            @click="addTag"
+          >Add</button>
+        </div>
+      </div>
+
+      <div class="rounded-xl border bg-card divide-y">
+        <div v-if="!tags.length" class="p-6 text-center text-sm text-muted-foreground">
+          No tags yet. Create one above to get started.
+        </div>
+        <div
+          v-for="tag in tags"
+          :key="tag.id"
+          class="p-4 flex items-center justify-between gap-4 hover:bg-accent/30 transition-colors"
+        >
+          <div v-if="editingTagId === tag.id" class="flex items-center gap-2 flex-1">
+            <input
+              v-model="editingTagName"
+              dir="auto"
+              autofocus
+              class="h-9 flex-1 rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+              @keydown.enter.prevent="saveTagName(tag.id)"
+              @keydown.escape.prevent="editingTagId = null"
+            />
+            <button
+              class="h-9 rounded-md bg-primary px-3 text-sm text-primary-foreground hover:opacity-90"
+              @click="saveTagName(tag.id)"
+            >Save</button>
+            <button
+              class="h-9 rounded-md border px-3 text-sm hover:bg-accent"
+              @click="editingTagId = null"
+            >Cancel</button>
+          </div>
+          <div v-else class="flex-1">
+            <p dir="auto" class="text-sm font-medium">{{ tag.name }}</p>
+          </div>
+          <div v-if="editingTagId !== tag.id" class="flex gap-1">
+            <button
+              class="h-9 px-3 text-sm border rounded-md hover:bg-accent"
+              @click="editingTagId = tag.id; editingTagName = tag.name"
+            >Edit</button>
+            <button
+              class="h-9 px-3 text-sm border border-destructive text-destructive rounded-md hover:bg-destructive/10"
+              @click="deleteTag(tag.id)"
+            >Delete</button>
+          </div>
+        </div>
       </div>
     </section>
 

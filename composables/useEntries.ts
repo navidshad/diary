@@ -85,5 +85,13 @@ export function useEntries() {
     return ref.id
   }
 
-  return { listEntries, getEntry, createEntry, updateEntry, removeEntry, listTags, createTag }
+  async function updateTag(id: string, name: string, color?: string) {
+    await updateDoc(doc(tagsCol(), id), { name, color: color ?? null })
+  }
+
+  async function removeTag(id: string) {
+    await deleteDoc(doc(tagsCol(), id))
+  }
+
+  return { listEntries, getEntry, createEntry, updateEntry, removeEntry, listTags, createTag, updateTag, removeTag }
 }

@@ -41,6 +41,14 @@ function toggleDraftTag(tid: string) {
   else draft.tagIds.push(tid)
 }
 
+async function addDraftTag(name: string) {
+  if (tags.value.some((t) => t.name.toLowerCase() === name.toLowerCase())) return
+  const { createTag } = useEntries()
+  const id = await createTag(name)
+  tags.value.push({ id, name })
+  draft.tagIds.push(id)
+}
+
 async function save() {
   if (!entry.value) return
   await updateEntry(entry.value.id, {
@@ -66,30 +74,18 @@ async function destroy() {
     <div v-if="loading" class="text-sm text-muted-foreground">Loading…</div>
     <div v-else-if="error" class="text-sm text-destructive">{{ error }}</div>
     <template v-else-if="entry">
-      <div class="flex items-start justify-between gap-4">
+      <div v-if="!editing" class="flex items-start justify-between gap-4">
         <div class="space-y-1">
           <time class="text-xs text-muted-foreground">{{ entry.date }}</time>
-          <h1 v-if="!editing" dir="auto" class="text-2xl font-semibold tracking-tight">
+          <h1 dir="auto" class="text-2xl font-semibold tracking-tight">
             {{ entry.title || '(untitled)' }}
           </h1>
-          <input
-            v-else
-            v-model="draft.title"
-            dir="auto"
-            class="h-10 w-full rounded-md border bg-background px-3 text-lg outline-none focus:ring-2 focus:ring-ring"
-          />
         </div>
         <div class="flex gap-2">
           <button
-            v-if="!editing"
             class="h-9 rounded-md border px-3 text-sm hover:bg-accent"
             @click="editing = true"
           >Edit</button>
-          <button
-            v-else
-            class="h-9 rounded-md bg-primary text-primary-foreground px-3 text-sm hover:opacity-90"
-            @click="save"
-          >Save</button>
           <button
             class="h-9 rounded-md border border-destructive text-destructive px-3 text-sm hover:bg-destructive/10"
             @click="destroy"
@@ -97,28 +93,55 @@ async function destroy() {
         </div>
       </div>
 
-      <div v-if="editing" class="space-y-3">
-        <input v-model="draft.date" type="date" class="h-10 rounded-md border bg-background px-3 text-sm" />
-        <textarea
-          v-model="draft.content"
-          dir="auto"
-          rows="14"
-          class="w-full rounded-xl border bg-card p-4 text-base leading-relaxed outline-none resize-y"
-        />
-        <div class="flex flex-wrap gap-2">
-          <button
-            v-for="t in tags"
-            :key="t.id"
-            type="button"
+      <div v-if="editing" class="space-y-4 mb-6">
+        <div class="grid grid-cols-2 gap-4">
+          <div class="space-y-1.5">
+            <label class="text-xs font-medium text-muted-foreground">Date</label>
+            <input v-model="draft.date" type="date" class="h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
+          </div>
+          <div class="space-y-1.5">
+            <label class="text-xs font-medium text-muted-foreground">Title</label>
+            <input
+              v-model="draft.title"
+              dir="auto"
+              class="h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+            />
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <span class="text-xs font-medium text-muted-foreground">Tags</span>
+          <TagSelector
+            :tags="tags"
+            :selected-ids="draft.tagIds"
+            @toggle="toggleDraftTag"
+            @create="addDraftTag"
+          />
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-xs font-medium text-muted-foreground">Content</label>
+          <textarea
+            v-model="draft.content"
             dir="auto"
-            class="rounded-full border px-3 py-1 text-xs"
-            :class="draft.tagIds.includes(t.id) ? 'bg-primary text-primary-foreground border-primary' : 'hover:bg-accent'"
-            @click="toggleDraftTag(t.id)"
-          >{{ t.name }}</button>
+            rows="14"
+            class="w-full rounded-lg border bg-background p-4 text-base leading-relaxed outline-none focus:ring-2 focus:ring-ring resize-y"
+          />
+        </div>
+
+        <div class="flex gap-2">
+          <button
+            class="h-10 rounded-md bg-primary text-primary-foreground px-4 text-sm hover:opacity-90"
+            @click="save"
+          >Save</button>
+          <button
+            class="h-10 rounded-md border px-4 text-sm hover:bg-accent"
+            @click="editing = false"
+          >Cancel</button>
         </div>
       </div>
 
-      <article v-else class="rounded-xl border bg-card p-6">
+      <article v-if="!editing" class="rounded-xl border bg-card p-6">
         <AutoDirText :text="entry.content" />
         <div v-if="entry.tagIds?.length" class="mt-6 flex flex-wrap gap-1.5 border-t pt-4">
           <span

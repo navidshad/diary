@@ -12,7 +12,6 @@ const title = ref('')
 const content = ref('')
 const tags = ref<Tag[]>([])
 const selectedTagIds = ref<string[]>([])
-const newTagName = ref('')
 const voiceMode = ref<'browser' | 'ai'>('browser')
 const lang = ref<'auto' | 'fa' | 'en'>('auto')
 const saving = ref(false)
@@ -92,17 +91,10 @@ function toggleTag(id: string) {
   else selectedTagIds.value.push(id)
 }
 
-async function addTag() {
-  const name = newTagName.value.trim()
-  if (!name) return
-  if (tags.value.some((t) => t.name.toLowerCase() === name.toLowerCase())) {
-    newTagName.value = ''
-    return
-  }
+async function addTag(name: string) {
   const id = await createTag(name)
   tags.value.push({ id, name })
   selectedTagIds.value.push(id)
-  newTagName.value = ''
 }
 
 async function save() {
@@ -164,6 +156,19 @@ const recording = computed(() =>
       </label>
     </div>
 
+    <div class="space-y-1.5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-medium text-muted-foreground">Tags</span>
+        <NuxtLink to="/settings?tab=tags" class="text-xs text-primary hover:underline">Manage all</NuxtLink>
+      </div>
+      <TagSelector
+        :tags="tags"
+        :selected-ids="selectedTagIds"
+        @toggle="toggleTag"
+        @create="addTag"
+      />
+    </div>
+
     <div class="rounded-2xl border bg-card">
       <div class="flex items-center justify-between gap-2 border-b px-3 py-2">
         <div class="flex items-center gap-2 text-xs">
@@ -210,37 +215,6 @@ const recording = computed(() =>
         placeholder="Today I…"
         class="w-full bg-transparent p-4 text-base leading-relaxed outline-none resize-y"
       />
-    </div>
-
-    <div class="space-y-2">
-      <span class="text-xs font-medium text-muted-foreground">Tags</span>
-      <div class="flex flex-wrap gap-2">
-        <button
-          v-for="t in tags"
-          :key="t.id"
-          type="button"
-          dir="auto"
-          class="rounded-full border px-3 py-1 text-xs transition-colors"
-          :class="selectedTagIds.includes(t.id) ? 'bg-primary text-primary-foreground border-primary' : 'hover:bg-accent'"
-          @click="toggleTag(t.id)"
-        >
-          {{ t.name }}
-        </button>
-        <div class="inline-flex items-center gap-1">
-          <input
-            v-model="newTagName"
-            dir="auto"
-            placeholder="New tag…"
-            class="h-7 rounded-full border bg-background px-3 text-xs outline-none focus:ring-2 focus:ring-ring w-32"
-            @keydown.enter.prevent="addTag"
-          />
-          <button
-            type="button"
-            class="rounded-full border px-2 py-1 text-xs hover:bg-accent"
-            @click="addTag"
-          >+</button>
-        </div>
-      </div>
     </div>
 
     <div class="flex items-center justify-between">
